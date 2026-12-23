@@ -1,0 +1,45 @@
+# Build artifacts (CMake / MSVC / GCC)
+build/
+cmake-build-*/
+backend/build/
+out/
+bin/
+obj/
+*.obj
+*.o
+*.a
+*.so
+*.lib
+*.dll
+*.exe
+*.pdb
+*.ilk
+*.exp
+
+# CMake generated files and downloaded dependencies
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+_deps/
+install_manifest.txt
+
+# Frontend (npm / Vite)
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+
+# Local settings and secrets
+.env
+.env.*
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+
+# OS files
+.DS_Store
+Thumbs.db
