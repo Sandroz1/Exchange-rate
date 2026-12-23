@@ -92,20 +92,6 @@ int parseDigits(std::string_view digits) {
     return result;
 }
 
-// Parses the ISO calendar date YYYY-MM-DD, rejecting impossible dates.
-std::optional<Date> parseIsoDate(std::string_view value) {
-    if (value.size() != 10 || value[4] != '-' || value[7] != '-') {
-        return std::nullopt;
-    }
-    const std::string_view year = value.substr(0, 4);
-    const std::string_view month = value.substr(5, 2);
-    const std::string_view day = value.substr(8, 2);
-    if (!isDigits(year) || !isDigits(month) || !isDigits(day)) {
-        return std::nullopt;
-    }
-    return makeDate(parseDigits(year), parseDigits(month), parseDigits(day));
-}
-
 // Parses the CBR date format DD.MM.YYYY.
 std::optional<Date> parseCbrDate(std::string_view value) {
     if (value.size() != 10 || value[2] != '.' || value[5] != '.') {
