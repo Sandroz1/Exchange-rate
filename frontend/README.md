@@ -12,18 +12,18 @@ React-интерфейс для просмотра официальных кур
 
 Из папки `frontend/`:
 
-\`\`\`bash
+```bash
 npm ci
 npm run dev
-\`\`\`
+```
 
 Открыть адрес `http://127.0.0.1:5173`.
 
 Перед запуском frontend запустить backend из корня репозитория:
 
-\`\`\`bash
+```bash
 ./backend/build/currency_dashboard_backend
-\`\`\`
+```
 
 Для Windows использовать `backend\\build\\Release\\currency_dashboard_backend.exe`.
 
@@ -31,10 +31,10 @@ Vite перенаправляет запросы `/api` на `http://127.0.0.1:8
 
 ## Сборка
 
-\`\`\`bash
+```bash
 npm run build
 npm run preview
-\`\`\`
+```
 
 ## Реализация
 
