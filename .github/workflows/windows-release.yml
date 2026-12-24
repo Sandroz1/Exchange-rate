@@ -1,0 +1,152 @@
+name: Windows release package
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "release/windows/**"
+      - ".github/workflows/windows-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Install static C++ dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vcpkgRoot = Join-Path $env:RUNNER_TEMP "vcpkg"
+          git clone --depth 1 https://github.com/microsoft/vcpkg.git $vcpkgRoot
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          & "$vcpkgRoot\bootstrap-vcpkg.bat" -disableMetrics
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          & "$vcpkgRoot\vcpkg.exe" install openssl:x64-windows-static libxml2:x64-windows-static --disable-metrics
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          "VCPKG_ROOT=$vcpkgRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Configure backend
+        shell: pwsh
+        run: cmake -S backend -B backend/build/windows -G "Visual Studio 17 2022" -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows-static
+
+      - name: Build backend
+        run: cmake --build backend/build/windows --config Release --parallel
+
+      - name: Assemble and smoke-test Windows package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $package = Join-Path $env:GITHUB_WORKSPACE "release-package"
+          $web = Join-Path $package "web"
+          if (Test-Path $package) { Remove-Item $package -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $web | Out-Null
+
+          Copy-Item "backend\build\windows\Release\currency_dashboard_backend.exe" $package
+          Copy-Item "frontend\dist\*" $web -Recurse -Force
+          Copy-Item "release\windows\start.bat" $package
+          Copy-Item "release\windows\README.txt" $package
+
+          $exe = Join-Path $package "currency_dashboard_backend.exe"
+          if (!(Test-Path $exe)) { throw "Backend executable was not created." }
+          if (!(Test-Path (Join-Path $web "index.html"))) { throw "Frontend index.html is missing." }
+
+          $server = Start-Process -FilePath $exe -WorkingDirectory $package -PassThru -WindowStyle Hidden
+          try {
+            $index = $null
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              if ($server.HasExited) { throw "Backend exited before it became ready." }
+              try {
+                $index = Invoke-WebRequest -Uri "http://127.0.0.1:8080/" -UseBasicParsing -TimeoutSec 3
+                break
+              } catch {
+                Start-Sleep -Milliseconds 500
+              }
+            }
+
+            if ($null -eq $index -or $index.StatusCode -ne 200) {
+              throw "Packaged frontend did not return HTTP 200."
+            }
+            if ($index.Content -notmatch '<div id="root"></div>') {
+              throw "Packaged frontend index.html is invalid."
+            }
+
+            $scriptMatch = [regex]::Match($index.Content, 'src="([^"]+\.js)"')
+            if (!$scriptMatch.Success) { throw "Frontend JavaScript bundle was not found in index.html." }
+            $scriptUrl = "http://127.0.0.1:8080" + $scriptMatch.Groups[1].Value
+            $script = Invoke-WebRequest -Uri $scriptUrl -UseBasicParsing -TimeoutSec 10
+            if ($script.StatusCode -ne 200) { throw "Frontend JavaScript bundle did not load." }
+
+            $rates = Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/rates" -TimeoutSec 30
+            $codes = @($rates.currencies | ForEach-Object { $_.code } | Sort-Object)
+            if (($codes -join ",") -ne "CNY,EUR,GBP,USD") {
+              throw "Backend API did not return the expected four currencies."
+            }
+
+            Write-Host "PASS: packaged frontend and JavaScript bundle are served."
+            Write-Host "PASS: packaged Windows backend returned USD, EUR, CNY and GBP."
+          } finally {
+            if (!$server.HasExited) {
+              Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+            }
+          }
+
+          $zipPath = Join-Path $package "Currency-Dashboard-Windows-x64.zip"
+          Compress-Archive -Path (Join-Path $package "*") -DestinationPath $zipPath -CompressionLevel Optimal -Force
+          if (!(Test-Path $zipPath)) { throw "Windows ZIP package was not created." }
+
+      - name: Publish Windows package
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.1
+          target_commitish: main
+          name: Currency Dashboard v1.0.1
+          body: |
+            Обновление Currency Dashboard с готовой portable-версией для Windows x64.
+
+            ## Запуск без сборки
+
+            1. Скачайте Currency-Dashboard-Windows-x64.zip.
+            2. Распакуйте архив.
+            3. Запустите start.bat.
+            4. Откройте приложение по адресу http://127.0.0.1:8080.
+
+            Visual Studio, WSL2, CMake, Node.js и отдельная установка библиотек не требуются. Для актуальных курсов нужен интернет.
+
+            ## Состав
+
+            - C++20 backend для Windows x64 со статически скомпонованными библиотеками.
+            - Production-сборка React frontend.
+            - Скрипт запуска и краткая инструкция.
+
+            Источник курсов: Банк России — https://www.cbr.ru/
+          files: release-package/Currency-Dashboard-Windows-x64.zip
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          make_latest: true

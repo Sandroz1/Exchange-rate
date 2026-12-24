@@ -8,7 +8,13 @@ React-интерфейс для просмотра официальных кур
 - Node.js 20.19 или новее, npm.
 - Запущенный C++ backend на `127.0.0.1:8080`.
 
-## Запуск на Windows через WSL2
+## Готовая Windows-версия
+
+Для запуска без установки Node.js и сборки открой [GitHub Releases](https://github.com/Sandroz1/Exchange-rate/releases/latest), скачай `Currency-Dashboard-Windows-x64.zip`, распакуй архив и запусти `start.bat`. Подробности находятся в корневом [README.md](../README.md).
+
+В готовой версии C++ backend раздаёт production-файлы React и API с одного адреса: `http://127.0.0.1:8080`.
+
+## Локальная разработка через WSL2
 
 Frontend запускается в Ubuntu внутри WSL2, а открывается в браузере Windows. Общая инструкция по установке WSL2, зависимостей и сборке backend находится в корневом [README.md](../README.md).
 

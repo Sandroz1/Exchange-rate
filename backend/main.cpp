@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <exception>
+#include <filesystem>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -183,6 +184,18 @@ int main() {
         const int status = response.status >= 400 ? response.status : 500;
         sendError(response, status, status == 404 ? "Not found" : "Request failed");
     });
+
+    std::error_code filesystemError;
+    if (std::filesystem::is_regular_file("web/index.html", filesystemError)) {
+        if (!server.set_mount_point("/", "./web")) {
+            std::cerr << "Failed to serve frontend files from ./web" << std::endl;
+            return 1;
+        }
+        std::cout << "Frontend available at http://" << kBindHost << ':' << kPort
+                  << std::endl;
+    } else {
+        std::cout << "Frontend build not found in ./web; API-only mode." << std::endl;
+    }
 
     std::cout << "Currency Dashboard backend listening on http://" << kBindHost << ':'
               << kPort << std::endl;
