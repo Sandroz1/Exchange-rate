@@ -47,6 +47,11 @@ cmake --build backend/build --parallel
 cd frontend
 npm ci
 npm run dev
+```
+
+Версии npm-зависимостей зафиксированы в `frontend/package-lock.json`.
+
+```
 \`\`\`
 
 Открыть \`http://127.0.0.1:5173\`.
