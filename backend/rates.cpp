@@ -11,7 +11,6 @@
 #include <cstdio>
 #include <limits>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -148,11 +147,7 @@ struct XmlStringDeleter {
 using XmlStringPtr = std::unique_ptr<xmlChar, XmlStringDeleter>;
 
 XmlDocPtr parseXmlDocument(const std::string& xml) {
-    // libxml2 must be initialized once from the main thread before the server
-    // starts parsing requests concurrently.
-    static std::once_flag initialization;
-    std::call_once(initialization, [] { xmlInitParser(); });
-
+    // libxml2 is initialized in main() before the server starts.
     if (xml.empty()) {
         throw std::runtime_error("CBR returned an empty XML document");
     }
