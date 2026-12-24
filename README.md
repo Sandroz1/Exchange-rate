@@ -12,50 +12,143 @@
 
 - `backend/` — HTTP API и работа с XML Банка России.
 - `frontend/` — React-приложение.
-- `tests/` — папка для чек-листа и отчёта ручного тестирования (добавляется тестировщиком).
+- `tests/` — чек-лист и отчёт ручного тестирования.
 - `.github/workflows/` — автоматическая сборка backend и frontend.
-- `TZ.md` — полное техническое задание и контракт API.
+- `TZ.md` — техническое задание и контракт API.
 
-## Запуск
+## Запуск на Windows через WSL2
 
-Нужны Node.js 20.19+ и npm. Backend собирается на Ubuntu 24.04 или в WSL2.
+Backend и frontend запускаются внутри Ubuntu в WSL2. Браузер остаётся в Windows. Не нужно собирать backend через Visual Studio или устанавливать C++ библиотеки отдельно в Windows.
 
-### 1. Собрать и запустить backend
+### 1. Установить WSL2 и Ubuntu 24.04
 
-Установить системные зависимости:
+Открой PowerShell **от имени администратора** и выполни:
 
-```bash
-sudo apt-get update
-sudo apt-get install -y build-essential cmake git libssl-dev libxml2-dev ca-certificates curl
+```powershell
+wsl --set-default-version 2
+wsl --install -d Ubuntu-24.04
 ```
 
-Из корня репозитория:
+Перезагрузи компьютер, если Windows попросит. Открой Ubuntu 24.04 через меню «Пуск» и создай имя пользователя и пароль Linux.
+
+Если WSL2 и Ubuntu уже установлены, проверь версию из PowerShell:
+
+```powershell
+wsl --update
+wsl --list --verbose
+```
+
+У Ubuntu в столбце `VERSION` должно быть значение `2`. Если указано `1`, переведи дистрибутив на WSL2 (имя должно совпадать с выводом предыдущей команды):
+
+```powershell
+wsl --set-version Ubuntu-24.04 2
+```
+
+### 2. Установить системные зависимости
+
+Все следующие команды выполняются **в терминале Ubuntu**, не в PowerShell:
+
+```bash
+sudo apt update
+sudo apt install -y build-essential cmake git libssl-dev libxml2-dev ca-certificates curl
+```
+
+CMake при первой сборке скачает cpp-httplib и nlohmann/json с GitHub, поэтому нужен доступ к интернету.
+
+### 3. Скачать проект в файловую систему WSL2
+
+Рекомендуется хранить проект внутри Linux-файловой системы WSL2, например в `~/projects`, а не в `/mnt/c`. Так сборка C++ и работа npm обычно быстрее.
+
+```bash
+mkdir -p ~/projects
+cd ~/projects
+git clone https://github.com/Sandroz1/Exchange-rate.git
+cd Exchange-rate
+git switch main
+git pull --ff-only origin main
+```
+
+Если проект уже клонирован в WSL2, повторно клонировать его не нужно: перейди в его папку и выполни `git pull --ff-only origin main`.
+
+### 4. Установить Node.js для frontend
+
+Frontend требует Node.js 20.19 или новее. Установим Node.js 22 через nvm. Команды выполняются в Ubuntu:
+
+```bash
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+source ~/.bashrc
+nvm install 22
+nvm alias default 22
+```
+
+Проверь версии:
+
+```bash
+node --version
+npm --version
+```
+
+### 5. Собрать backend
+
+Находясь в корне репозитория `~/projects/Exchange-rate`, выполни:
 
 ```bash
 cmake -S backend -B backend/build -DCMAKE_BUILD_TYPE=Release
 cmake --build backend/build --parallel
+```
+
+Исполняемый файл будет создан здесь:
+
+```text
+backend/build/currency_dashboard_backend
+```
+
+### 6. Запустить backend
+
+В первом терминале Ubuntu, из корня репозитория:
+
+```bash
 ./backend/build/currency_dashboard_backend
 ```
 
-Сервер слушает `http://127.0.0.1:8080`.
+Сервер должен вывести сообщение:
 
-### 2. Запустить frontend
+```text
+Currency Dashboard backend listening on http://127.0.0.1:8080
+```
 
-В другом терминале:
+Не закрывай этот терминал, пока пользуешься приложением.
+
+Проверить API можно во втором терминале Ubuntu:
 
 ```bash
-cd frontend
+curl http://127.0.0.1:8080/api/rates
+```
+
+### 7. Запустить frontend
+
+Открой **второй терминал Ubuntu** (через меню «Пуск» или новую вкладку Windows Terminal). Backend должен продолжать работать в первом терминале.
+
+Во втором терминале выполни:
+
+```bash
+cd ~/projects/Exchange-rate/frontend
 npm ci
 npm run dev
 ```
 
-Версии npm-зависимостей зафиксированы в `frontend/package-lock.json`.
+Vite запустится на `http://127.0.0.1:5173`. Открой в браузере Windows:
 
-Открыть `http://127.0.0.1:5173`.
+[http://localhost:5173](http://localhost:5173)
 
-Vite автоматически перенаправляет запросы `/api` на backend. Отдельная настройка CORS не нужна. Для работы приложения должны быть запущены оба процесса.
+Vite автоматически перенаправляет запросы `/api` на backend по адресу `http://127.0.0.1:8080`. Отдельная настройка CORS не нужна. WSL2 перенаправляет localhost-порты в Windows.
 
-Подробные требования к backend и контракт API описаны в [TZ.md](TZ.md), frontend — в [frontend/README.md](frontend/README.md).
+### 8. Остановить и повторно запустить
+
+- Чтобы остановить backend или frontend, нажми `Ctrl+C` в соответствующем терминале.
+- Чтобы повторно запустить backend, перейди в корень репозитория и выполни `./backend/build/currency_dashboard_backend`.
+- После изменений в C++ останови backend, пересобери его командой `cmake --build backend/build --parallel` и запусти снова.
+- `npm ci` нужен при первой установке frontend или после изменения `package-lock.json`. Для обычного запуска достаточно `npm run dev`.
 
 ## API
 
