@@ -124,7 +124,6 @@ export default function App() {
             <button className="primary-button" type="button" onClick={refreshAll}>
               <RefreshCw size={16} /> Попробовать снова
             </button>
-            <span className="error-state__hint">Проверьте, запущен ли backend на порту 8080.</span>
           </div>
         </main>
       </div>

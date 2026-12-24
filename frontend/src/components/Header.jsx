@@ -36,10 +36,12 @@ export default function Header({ date, loading, onRefresh }) {
           </button>
         </div>
       </div>
-      <div className="topbar__date">
-        <span className="status-dot" />
-        {date ? 'Курсы действуют с ' + date : 'Официальные курсы валют'}
-      </div>
+      {date && (
+        <div className="topbar__date">
+          <span className="status-dot" />
+          {'Курсы действуют с ' + date}
+        </div>
+      )}
     </header>
   );
 }
