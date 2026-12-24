@@ -124,11 +124,11 @@ jobs:
       - name: Publish Windows package
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.1
+          tag_name: v1.0.2
           target_commitish: main
-          name: Currency Dashboard v1.0.1
+          name: Currency Dashboard v1.0.2
           body: |
-            Обновление Currency Dashboard с готовой portable-версией для Windows x64.
+            Обновление интерфейса Currency Dashboard. Убран дополнительный заголовочный блок над курсами. Добавлена актуальная portable-версия для Windows x64.
 
             ## Запуск без сборки
 

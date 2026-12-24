@@ -139,18 +139,6 @@ export default function App() {
       />
 
       <main className="dashboard">
-        <section className="page-heading">
-          <div>
-            <span className="eyebrow">ОФИЦИАЛЬНЫЕ ДАННЫЕ</span>
-            <h1>Курсы валют</h1>
-            <p>Следите за изменением иностранных валют к российскому рублю.</p>
-          </div>
-          <div className="page-heading__date">
-            <span>Дата действия курса</span>
-            <strong>{rates ? formatDate(rates.date) : 'Загрузка…'}</strong>
-          </div>
-        </section>
-
         {ratesError && (
           <div className="inline-error" role="status">
             <AlertCircle size={16} />
