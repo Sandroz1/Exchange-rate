@@ -13,7 +13,7 @@ React-интерфейс для просмотра официальных кур
 Из папки `frontend/`:
 
 \`\`\`bash
-npm install
+npm ci
 npm run dev
 \`\`\`
 

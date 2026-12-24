@@ -45,7 +45,7 @@ cmake --build backend/build --parallel
 
 \`\`\`bash
 cd frontend
-npm install
+npm ci
 npm run dev
 \`\`\`
 
