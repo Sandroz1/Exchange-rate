@@ -8,6 +8,7 @@
 #include <cmath>
 #include <iomanip>
 #include <locale>
+#include <limits>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -142,8 +143,23 @@ namespace
         return isoDate;
     }
 
+    std::string trim(std::string value)
+    {
+        const std::string whitespace = " \t\n\r\f\v";
+        const std::size_t first = value.find_first_not_of(whitespace);
+
+        if (first == std::string::npos)
+        {
+            return {};
+        }
+
+        const std::size_t last = value.find_last_not_of(whitespace);
+        return value.substr(first, last - first + 1);
+    }
+
     double parsePositiveNumber(std::string value)
     {
+        value = trim(value);
         std::replace(value.begin(), value.end(), ',', '.');
 
         std::istringstream input(value);
@@ -162,7 +178,7 @@ namespace
 
     int parseNominal(const std::string& value)
     {
-        std::istringstream input(value);
+        std::istringstream input(trim(value));
         input.imbue(std::locale::classic());
 
         int nominal = 0;
@@ -220,6 +236,10 @@ nlohmann::json getHistory(const std::string& currency, const std::string& endDat
     {
         throw std::runtime_error("CBR returned an empty history response");
     }
+    if (xml.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+    {
+        throw std::runtime_error("CBR returned an oversized history response");
+    }
 
     XmlDocument document(
         xmlReadMemory(
@@ -227,7 +247,7 @@ nlohmann::json getHistory(const std::string& currency, const std::string& endDat
             static_cast<int>(xml.size()),
             "cbr-history.xml",
             nullptr,
-            XML_PARSE_NONET | XML_PARSE_NOBLANKS
+            XML_PARSE_NONET | XML_PARSE_NOBLANKS | XML_PARSE_NOERROR | XML_PARSE_NOWARNING
         )
     );
 
@@ -300,6 +320,10 @@ nlohmann::json getHistory(const std::string& currency, const std::string& endDat
     if (records.empty())
     {
         throw std::runtime_error("CBR returned no history records");
+    }
+    if (records.rbegin()->first != endDate)
+    {
+        throw std::runtime_error("CBR history does not contain the requested end date");
     }
 
     nlohmann::json history = nlohmann::json::array();
