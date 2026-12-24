@@ -4,35 +4,50 @@ React-интерфейс для просмотра официальных кур
 
 ## Требования
 
-- Node.js 20.19 или новее
-- npm
-- Запущенный C++ backend на `127.0.0.1:8080`
+- Windows 10/11 с установленным WSL2 и Ubuntu 24.04.
+- Node.js 20.19 или новее, npm.
+- Запущенный C++ backend на `127.0.0.1:8080`.
 
-## Установка и запуск
+## Запуск на Windows через WSL2
+
+Frontend запускается в Ubuntu внутри WSL2, а открывается в браузере Windows. Общая инструкция по установке WSL2, зависимостей и сборке backend находится в корневом [README.md](../README.md).
+
+1. Запусти backend в первом терминале Ubuntu из корня репозитория:
+
+   ```bash
+   ./backend/build/currency_dashboard_backend
+   ```
+
+2. Открой второй терминал Ubuntu и перейди в папку frontend:
+
+   ```bash
+   cd ~/projects/Exchange-rate/frontend
+   ```
+
+3. Установи зависимости (при первом запуске или после изменения lock-файла) и запусти Vite:
+
+   ```bash
+   npm ci
+   npm run dev
+   ```
+
+4. Открой в браузере Windows адрес [http://localhost:5173](http://localhost:5173).
+
+Оба терминала Ubuntu должны оставаться открытыми, пока работаешь с приложением.
+
+Vite перенаправляет запросы `/api` на `http://127.0.0.1:8080`, поэтому отдельная настройка CORS не нужна.
+
+## Сборка frontend
 
 Из папки `frontend/`:
 
 ```bash
-npm ci
-npm run dev
-```
-
-Открыть адрес `http://127.0.0.1:5173`.
-
-Перед запуском frontend запустить backend из корня репозитория:
-
-```bash
-./backend/build/currency_dashboard_backend
-```
-
-Для Windows использовать `backend\\build\\Release\\currency_dashboard_backend.exe`.
-
-Vite перенаправляет запросы `/api` на `http://127.0.0.1:8080`, поэтому отдельная настройка CORS не нужна.
-
-## Сборка
-
-```bash
 npm run build
+```
+
+Готовые статические файлы появятся в `frontend/dist/`. Для локального просмотра production-сборки можно выполнить:
+
+```bash
 npm run preview
 ```
 
