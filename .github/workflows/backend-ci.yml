@@ -1,0 +1,134 @@
+name: Backend build and API smoke tests
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libssl-dev libxml2-dev ca-certificates
+
+      - name: Configure
+        run: cmake -S backend -B backend/build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build backend/build --parallel
+
+      - name: Check live API
+        run: |
+          set -euo pipefail
+
+          ./backend/build/currency_dashboard_backend > /tmp/currency-dashboard-backend.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true' EXIT
+
+          if ! python3 - <<'PY'
+          import datetime
+          import json
+          import math
+          import time
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          base_url = "http://127.0.0.1:8080"
+
+          def get(path):
+              request = urllib.request.Request(
+                  base_url + path,
+                  headers={"Accept": "application/json"},
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=25) as response:
+                      return response.status, response.read()
+              except urllib.error.HTTPError as error:
+                  return error.code, error.read()
+
+          rates_status = None
+          rates_body = b""
+          for _ in range(30):
+              try:
+                  rates_status, rates_body = get("/api/rates")
+                  if rates_status == 200:
+                      break
+              except (OSError, TimeoutError):
+                  pass
+              time.sleep(1)
+          else:
+              raise AssertionError("Backend did not return HTTP 200 from /api/rates")
+
+          rates = json.loads(rates_body)
+          rate_date = datetime.date.fromisoformat(rates["date"])
+          expected_codes = {"USD", "EUR", "CNY", "GBP"}
+          currencies = rates["currencies"]
+
+          assert {item["code"] for item in currencies} == expected_codes
+          assert len(currencies) == len(expected_codes)
+          for item in currencies:
+              assert math.isfinite(item["rate"]) and item["rate"] > 0
+              assert math.isfinite(item["change"])
+
+          start_date = rate_date - datetime.timedelta(days=89)
+          for code in sorted(expected_codes):
+              query = urllib.parse.urlencode({
+                  "currency": code,
+                  "endDate": rate_date.isoformat(),
+              })
+              status, body = get("/api/history?" + query)
+              assert status == 200, (
+                  f"/api/history for {code} returned HTTP {status}: "
+                  + body.decode("utf-8", errors="replace")
+              )
+
+              result = json.loads(body)
+              assert result["currency"] == code
+              history = result["history"]
+              assert history, f"Empty history for {code}"
+
+              dates = [datetime.date.fromisoformat(point["date"]) for point in history]
+              assert dates == sorted(set(dates)), f"History dates are not unique and sorted for {code}"
+              assert dates[-1] == rate_date, f"History for {code} does not end on {rate_date}"
+              assert all(start_date <= date <= rate_date for date in dates)
+              assert all(
+                  math.isfinite(point["rate"]) and point["rate"] > 0
+                  for point in history
+              )
+
+          invalid_query = urllib.parse.urlencode({
+              "currency": "XYZ",
+              "endDate": rate_date.isoformat(),
+          })
+          status, _ = get("/api/history?" + invalid_query)
+          assert status == 400, f"Unknown currency must return HTTP 400, got {status}"
+
+          status, _ = get("/api/history?currency=USD")
+          assert status == 400, f"Missing endDate must return HTTP 400, got {status}"
+
+          print("PASS: /api/rates returned four valid currencies.")
+          print("PASS: /api/history returned sorted, valid data for USD, EUR, CNY and GBP.")
+          print("PASS: every history series ends on the published rate date.")
+          print("PASS: invalid history parameters return HTTP 400.")
+          PY
+          then
+            cat /tmp/currency-dashboard-backend.log
+            exit 1
+          fi
