@@ -1,5 +1,7 @@
 #include "api.h"
 
+#include <libxml/parser.h>
+
 #include <httplib.h>
 
 #include <array>
@@ -159,6 +161,9 @@ void handleHistory(const httplib::Request& request, httplib::Response& response)
 }  // namespace
 
 int main() {
+    // Initialize libxml2 before cpp-httplib starts handling requests on worker threads.
+    xmlInitParser();
+
     httplib::Server server;
     server.set_read_timeout(15, 0);
     server.set_write_timeout(15, 0);
